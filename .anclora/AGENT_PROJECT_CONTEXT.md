@@ -17,7 +17,7 @@ workspace policy and Toni's current instruction.
 ## Canonical QA & Adaptive Execution Bootstrap
 
 Workspace governance defines:
-[`../../ANCLORA_WORKSPACE_AGENT_POLICY.md`](../../ANCLORA_WORKSPACE_AGENT_POLICY.md)
+[`../../AGENTS.md`](../../AGENTS.md)
 
 Defaults:
 - `QA_MODE=AUTO`
