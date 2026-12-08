@@ -64,7 +64,7 @@ Repository-specific runtime minima are defined in [`PRODUCTION_RUNTIME.md`](PROD
 - Keep `backend/.env` and `frontend/.env` local-only with mode `0600`; commit only `.env.example` files.
 - Do not add product behavior, database migrations, seed data, or destructive cleanup as part of governance bootstrap.
 - QA identities must be dedicated test identities; no personal account is a QA account.
-- Finished and validated work has standing authorization (D-2026-0066): publish, promote (`development` → `staging` → `production` → `main`, via `.github/workflows/promote.yml`, fast-forward only), verify the effective deployment and sync, unless the owner expressly restricts it. Never force-push.
+- Finished and validated work has standing authorization (D-2026-0066): publish, promote (`development` → `staging` → `production` → `main`, via `.github/workflows/promote.yml`, fast-forward only), verify the effective deployment, unless the owner expressly restricts it. Never force-push.
 
 ## Known bootstrap gaps
 
