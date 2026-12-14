@@ -48,5 +48,6 @@ if ANCLORA_IDENTITY_ENABLED:
         client_id=ANCLORA_IDENTITY_CLIENT_ID,
         client_secret=ANCLORA_IDENTITY_CLIENT_SECRET,
         server_metadata_url=f"{ANCLORA_IDENTITY_ISSUER_URL}/.well-known/openid-configuration",
-        client_kwargs={"scope": "openid profile email anclora_platform"},
+        # Identity requires PKCE for every authorization request; S256 is the only method it accepts.
+        client_kwargs={"scope": "openid profile email anclora_platform", "code_challenge_method": "S256"},
     )

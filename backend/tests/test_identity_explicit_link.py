@@ -195,3 +195,18 @@ def test_logout_returns_the_central_end_session_url_only_for_identity_sessions(a
     sign_in(via_identity, email)  # sign_in clears it, so send the marker explicitly on the logout request
     url = via_identity.post("/api/auth/logout", headers={"cookie": "auth_method=identity"}).json()["identity_logout_url"]
     assert url.startswith("https://identity.example/session/end?client_id=cleansheet") and "post_logout_redirect_uri=https%3A%2F%2Fapp.example%2F" in url
+
+
+def test_oidc_client_always_sends_pkce_s256(monkeypatch):
+    """Identity refuses authorization requests without PKCE (invalid_request); the client must register S256."""
+    import importlib
+    monkeypatch.setenv("ANCLORA_IDENTITY_ENABLED", "true")
+    monkeypatch.setenv("ANCLORA_IDENTITY_ISSUER_URL", "https://identity.example")
+    monkeypatch.setenv("ANCLORA_IDENTITY_CLIENT_SECRET", "s" * 24)
+    monkeypatch.setenv("ANCLORA_IDENTITY_REDIRECT_URI", "https://api.example/api/auth/anclora-identity/callback")
+    reloaded = importlib.reload(oidc)
+    try:
+        assert reloaded.oauth.anclora_identity.client_kwargs["code_challenge_method"] == "S256"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(oidc)
