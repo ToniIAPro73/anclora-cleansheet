@@ -33,9 +33,12 @@ class FakeClient:
         from fastapi.responses import RedirectResponse
         return RedirectResponse("https://identity.example/auth")
 
+    async def userinfo(self, token=None):
+        return dict(FakeClient.claims)
+
     async def authorize_access_token(self, request):
         # authlib validates the ID token and hands back the verified claims as `userinfo`
-        return {"id_token": "x", "userinfo": dict(FakeClient.claims)}
+        return {"id_token": "x", "userinfo": {"sub": FakeClient.claims.get("sub")}}
 
 
 @pytest.fixture
@@ -215,4 +218,13 @@ def test_a_token_without_verified_claims_is_refused(app_client, monkeypatch):
         return {"access_token": "a"}
     monkeypatch.setattr(FakeClient, "authorize_access_token", no_claims)
     app_client.get("/api/auth/anclora-identity/login")
+    assert app_client.get("/api/auth/anclora-identity/callback").headers["location"].endswith("invalid_token")
+
+
+def test_userinfo_for_a_different_subject_is_refused(app_client, monkeypatch):
+    async def other(self, token=None):
+        return {"sub": "someone-else", "email_verified": True}
+    monkeypatch.setattr(FakeClient, "userinfo", other)
+    app_client.get("/api/auth/anclora-identity/login")
+    FakeClient.claims = {"sub": "s1", "email_verified": True}
     assert app_client.get("/api/auth/anclora-identity/callback").headers["location"].endswith("invalid_token")

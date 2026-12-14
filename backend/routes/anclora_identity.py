@@ -153,7 +153,16 @@ async def anclora_identity_callback(
         return fail("invalid_token")
 
     identity_sub = claims.get("sub")
-    if not identity_sub or not claims.get("email_verified"):
+    # The ID token carries the subject; Identity releases `email_verified` through the userinfo endpoint, whose `sub`
+    # must be the one of the validated ID token (OIDC Core 5.3.2).
+    try:
+        info = await oidc.oauth.anclora_identity.userinfo(token=token)
+    except Exception:
+        return fail("invalid_token")
+    if not identity_sub or info.get("sub") != identity_sub:
+        return fail("invalid_token")
+    claims = {**claims, "email_verified": info.get("email_verified")}
+    if not claims.get("email_verified"):
         record_audit_event(db, "oidc_login_rejected", metadata={"reason": "email_not_verified" if identity_sub else "no_subject", "mode": mode})
         return fail("email_unverified" if identity_sub else "invalid_token")
 
