@@ -12,8 +12,7 @@ the ONLY admission. Anclora Identity is an additional way to authenticate an alr
 * Unlinking is refused if the account would be left without any other way in (no local password).
 
 Feature flag ANCLORA_IDENTITY_ENABLED fails closed (every route answers 404 and the app shows no Identity UI).
-Authlib performs Authorization Code + PKCE and validates issuer, audience, signature and expiry; `nonce` is
-checked explicitly here. Results reach the browser as redirects to the web app (`?identity=<code>`), never as JSON.
+Authlib performs Authorization Code + PKCE and validates the ID token (issuer, audience, signature, expiry, nonce). Results reach the browser as redirects to the web app (`?identity=<code>`), never as JSON.
 """
 import secrets
 from typing import Optional
@@ -145,10 +144,12 @@ async def anclora_identity_callback(
         # Includes the user cancelling at Identity and state/PKCE mismatches.
         return fail("cancelled" if mode == "link" else "exchange_failed")
 
-    nonce = request.session.pop("anclora_identity_nonce", None)
-    try:
-        claims = await oidc.oauth.anclora_identity.parse_id_token(request, token, nonce=nonce)
-    except Exception:
+    # authorize_access_token already validated the ID token (issuer, audience, signature, expiry, at_hash and the
+    # nonce it stored when the flow started) and exposes the verified claims as `userinfo`. No claim is read from
+    # anywhere else.
+    request.session.pop("anclora_identity_nonce", None)
+    claims = token.get("userinfo") if isinstance(token, dict) else None
+    if not claims:
         return fail("invalid_token")
 
     identity_sub = claims.get("sub")

@@ -34,10 +34,8 @@ class FakeClient:
         return RedirectResponse("https://identity.example/auth")
 
     async def authorize_access_token(self, request):
-        return {"id_token": "x"}
-
-    async def parse_id_token(self, request, token, nonce=None):
-        return dict(FakeClient.claims)
+        # authlib validates the ID token and hands back the verified claims as `userinfo`
+        return {"id_token": "x", "userinfo": dict(FakeClient.claims)}
 
 
 @pytest.fixture
@@ -210,3 +208,11 @@ def test_oidc_client_always_sends_pkce_s256(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(oidc)
+
+
+def test_a_token_without_verified_claims_is_refused(app_client, monkeypatch):
+    async def no_claims(self, request):
+        return {"access_token": "a"}
+    monkeypatch.setattr(FakeClient, "authorize_access_token", no_claims)
+    app_client.get("/api/auth/anclora-identity/login")
+    assert app_client.get("/api/auth/anclora-identity/callback").headers["location"].endswith("invalid_token")
