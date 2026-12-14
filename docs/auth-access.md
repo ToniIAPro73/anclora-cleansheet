@@ -66,3 +66,29 @@ All product endpoints require authenticated user access (`get_current_user_requi
 - Files uploaded to CleanSheet are associated with the authenticated user ID (`source_files.user_id == current_user.id`).
 - In-memory `FILE_CACHE` tracks user ownership alongside persisted database records.
 - Batch processing and downloads verify execution ownership before granting access to generated ZIP archives.
+
+## Anclora Identity (additional method, explicit link)
+
+**Pattern:** M3 Invitation Only (today) → M5 SecureFlow entitlement (future). The invitation (`users` row + active
+`auth_whitelist` entry) remains the only admission; subscriptions/entitlements, when they arrive, are decided outside
+Identity. Identity is an *additional way to authenticate* an already admitted account.
+
+- **Explicit link only.** A signed-in user links from the user menu (`POST /api/auth/anclora-identity/link`); Identity
+  asks for its credentials again (`prompt=login`) and the callback stores `users.identity_sub` for **that** account. A
+  subject already linked elsewhere, or an account already linked to another subject, is refused.
+- **Never by e-mail.** Sign-in by Identity looks the account up by `identity_sub` only. An Identity whose e-mail equals an
+  account's e-mail is refused (`not_linked`); nothing is created, granted or linked.
+- **Admission re-checked on every sign-in** (active user + active whitelist): revoking the invitation locks this path too.
+- **Unlink** (`DELETE .../link`) is refused when it would remove the last access method (no local password).
+- **RP-initiated logout.** Sessions opened through Identity (httpOnly `auth_method=identity` cookie) end the central
+  Identity session on logout (`identity_logout_url` in the logout response).
+- **Reversible.** `ANCLORA_IDENTITY_ENABLED` fails closed: every Identity route answers 404 and the app hides all Identity UI
+  (the web app asks `GET /api/auth/anclora-identity/status`, so no frontend rebuild is needed). No schema change beyond
+  `0003_add_identity_sub`; unlinking or switching the flag off restores the pre-Identity behaviour exactly.
+- **QA:** `backend/scripts/provision_qa_identity_users.py` creates synthetic `qa.cleansheet*@anclora.local` accounts; the
+  cross-application suite lives in `anclora-identity/qa` (`CLEANSHEET`).
+
+Runtime configuration (VPS `cleansheet.env`): `ANCLORA_IDENTITY_ENABLED`, `ANCLORA_IDENTITY_ISSUER_URL`,
+`ANCLORA_IDENTITY_CLIENT_ID=cleansheet`, `ANCLORA_IDENTITY_CLIENT_SECRET`, `ANCLORA_IDENTITY_REDIRECT_URI`
+(`https://api.cleansheet.anclora.com/api/auth/anclora-identity/callback`), `ANCLORA_IDENTITY_SESSION_SECRET`,
+`ANCLORA_IDENTITY_APP_URL` (`https://cleansheet.anclora.com`).

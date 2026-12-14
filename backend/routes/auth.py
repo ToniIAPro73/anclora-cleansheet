@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timezone, timedelta
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -168,6 +168,7 @@ def login(req: LoginRequest, response: Response, db: Session = Depends(get_db)):
 
     response.set_cookie(key="access_token", value=access_token, httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE, max_age=3600, path="/")
     response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE, max_age=604800, path="/")
+    response.delete_cookie(key="auth_method", path="/", httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
 
     record_audit_event(db, "login_succeeded", email=user.email, user_id=user.id)
     return user
@@ -186,12 +187,20 @@ def get_me(user: Optional[User] = Depends(get_current_user_optional)):
     }
 
 @router.post("/logout")
-def logout(response: Response, user: Optional[User] = Depends(get_current_user_optional), db: Session = Depends(get_db)):
+def logout(request: Request, response: Response, user: Optional[User] = Depends(get_current_user_optional), db: Session = Depends(get_db)):
     if user:
         record_audit_event(db, "logout", email=user.email, user_id=user.id)
     response.delete_cookie(key="access_token", path="/", httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
     response.delete_cookie(key="refresh_token", path="/", httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
-    return {"message": "Sesión cerrada correctamente."}
+    # Sessions opened through Anclora Identity also end the central Identity session (OIDC RP-initiated logout);
+    # password sessions have none to end.
+    identity_logout_url = None
+    if request.cookies.get("auth_method") == "identity":
+        import anclora_identity_oidc as oidc
+        if oidc.ANCLORA_IDENTITY_ENABLED:
+            identity_logout_url = oidc.end_session_url()
+    response.delete_cookie(key="auth_method", path="/", httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
+    return {"message": "Sesión cerrada correctamente.", "identity_logout_url": identity_logout_url}
 
 
 # --- Operator / Admin Whitelist Management ---
