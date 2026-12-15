@@ -7,6 +7,7 @@ from models import init_db
 
 # Import domain route modules
 from routes.auth import router as auth_router
+from routes.access_journey import router as access_journey_router
 from routes.anclora_identity import router as anclora_identity_router
 import anclora_identity_oidc
 from routes.files import router as files_router
@@ -32,6 +33,7 @@ api_router = APIRouter(prefix="/api")
 
 # Register domain sub-routers under /api
 api_router.include_router(auth_router)
+api_router.include_router(access_journey_router)
 api_router.include_router(anclora_identity_router)
 api_router.include_router(files_router)
 api_router.include_router(recipes_router)

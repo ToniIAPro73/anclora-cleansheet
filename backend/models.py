@@ -71,6 +71,33 @@ class AuthWhitelist(Base):
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
     user = relationship("User", back_populates="whitelist_entry")
+class AuthAccessRequest(Base):
+    """A person asking for admission. Approval creates the usual whitelist invitation; it never admits by itself."""
+    __tablename__ = "auth_access_requests"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String(255), nullable=False, index=True)
+    display_name = Column(String(160), nullable=True)
+    message = Column(String(1000), nullable=True)
+    locale = Column(String(5), nullable=False, default="es")
+    status = Column(String(20), nullable=False, default="pending", index=True)  # pending | approved | rejected
+    decided_by = Column(String(255), nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class AuthPasswordReset(Base):
+    """Single-use, short-lived password reset token (only its SHA-256 is stored)."""
+    __tablename__ = "auth_password_resets"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
 class AuthAuditEvent(Base):
     __tablename__ = "auth_audit_events"
 
